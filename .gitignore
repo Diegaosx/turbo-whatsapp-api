@@ -46,3 +46,8 @@ lerna-debug.log*
 .tool-versions
 
 /prisma/migrations/*
+
+# Build output copied outside dist/ by mistake
+/*.dto.js
+/*.dto.js.map
+/railway-*.json

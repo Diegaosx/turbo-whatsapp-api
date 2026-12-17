@@ -1,50 +1,83 @@
 name: Build Docker image
 
+# Publishes the image to the GitHub Container Registry of this repository
+# (ghcr.io/<owner>/<repo>) using the built-in GITHUB_TOKEN; no extra secrets needed.
+#   push to main     -> :latest and :sha-<short>
+#   push to develop  -> :homolog and :sha-<short>
+#   tag 2.3.9        -> :2.3.9, :v2.3.9, :2.3 (amd64 + arm64)
+
 on:
   push:
+    branches:
+      - main
+      - develop
     tags:
-      - "*.*.*"
+      - '*.*.*'
+  workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build_deploy:
     name: Build and Deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
       packages: write
+    env:
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
-          images: evoapicloud/evolution-api
-          tags: type=semver,pattern=v{{version}}
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=homolog,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern=v{{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short,enable=${{ env.IS_TAG != 'true' }}
 
+      # arm64 is emulated and slow, so it is built only for release tags.
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        if: env.IS_TAG == 'true'
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
         id: docker_build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
-          platforms: linux/amd64,linux/arm64
+          context: .
+          platforms: ${{ env.IS_TAG == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Image digest
-        run: echo ${{ steps.docker_build.outputs.digest }}
+        run: echo "${{ steps.docker_build.outputs.digest }}"

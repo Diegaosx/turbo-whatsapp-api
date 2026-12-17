@@ -1,3 +1,20 @@
+# 2.3.9 (2026-12-17)
+
+Security and stability backports from upstream `develop` (2.4.0-rc3) to the 2.3.x line, without the license activation introduced in 2.4.0.
+
+### Security
+
+* **Instance override**: `instanceName` and `instanceId` from the query string or body no longer override the authenticated instance (an instance token could act on another instance with `?instanceName=<other>`)
+* **Internal network refused for user-supplied hosts and URLs** (upstream #2915): proxy test, media sent by URL (messages, status, profile and group pictures) no longer reach private, loopback, link-local or cloud metadata addresses. Set `OUTBOUND_ALLOW_PRIVATE_NETWORK=true` for trusted internal networks
+* **Secrets out of `fetchInstances`** (upstream #2736, #2916): with `AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES=false` (default when unset), the instance token and integration secrets (Chatwoot token, proxy password, wavoip token) are hidden
+* **Message payloads and identifiers out of the logs** (upstream #2823)
+* **Docker image pinned to Node.js 24.22.1** with the October 2026 security fixes (upstream #2765)
+
+### Fixed
+
+* **Pairing code once per socket** (upstream #2912): the code is no longer requested on every QR rotation, which could lock the number; a refused request is reported as `pairingCodeError` instead of breaking the QR flow
+* **Webhook URL validation** (upstream #2757): enabled webhooks require a valid http/https URL, stored trimmed, checked in linear time
+
 # 2.3.8 (2026-11-23)
 
 ### Fixed

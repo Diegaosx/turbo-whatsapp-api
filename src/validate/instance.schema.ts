@@ -1,3 +1,4 @@
+import { webhookUrlSchema } from '@api/integrations/event/webhook/webhook.url';
 import { Integration } from '@api/types/wa.types';
 import { JSONSchema7 } from 'json-schema';
 import { v4 } from 'uuid';
@@ -51,6 +52,24 @@ export const instanceSchema: JSONSchema7 = {
     proxyUsername: { type: 'string' },
     proxyPassword: { type: 'string' },
     // Webhook
+    // The url is checked unless `enabled` is false; an empty url without `enabled` is accepted.
+    webhook: {
+      type: 'object',
+      allOf: [
+        {
+          if: { properties: { enabled: { const: true } }, required: ['enabled'] },
+          then: { required: ['url'], properties: { url: webhookUrlSchema } },
+        },
+        {
+          if: {
+            not: { required: ['enabled'] },
+            required: ['url'],
+            properties: { url: { type: 'string', pattern: '\\S' } },
+          },
+          then: { properties: { url: webhookUrlSchema } },
+        },
+      ],
+    },
     webhookUrl: { type: 'string' },
     webhookByEvents: { type: 'boolean' },
     webhookBase64: { type: 'boolean' },

@@ -2,6 +2,7 @@ import { JSONSchema7 } from 'json-schema';
 import { v4 } from 'uuid';
 
 import { EventController } from '../event.controller';
+import { webhookUrlSchema } from './webhook.url';
 
 const isNotEmpty = (...propertyNames: string[]): JSONSchema7 => {
   const properties = {};
@@ -45,6 +46,12 @@ export const webhookSchema: JSONSchema7 = {
       },
       required: ['enabled', 'url'],
       ...isNotEmpty('enabled', 'url'),
+      allOf: [
+        {
+          if: { properties: { enabled: { const: true } }, required: ['enabled'] },
+          then: { properties: { url: webhookUrlSchema } },
+        },
+      ],
     },
   },
   required: ['webhook'],
